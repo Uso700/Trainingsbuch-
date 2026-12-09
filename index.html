@@ -507,10 +507,14 @@ function render(){
 }
 
 function watch(){}
-let loading=false;
-async function loadAll(){
-  if(!sb||!me||loading)return;loading=true;
-  try{
+let loadP=null;
+function loadAll(){
+  if(!sb||!me)return Promise.resolve(false);
+  if(!loadP)loadP=doLoad().finally(()=>{loadP=null});
+  return loadP;
+}
+async function doLoad(){
+  {
     const [p,e,t,pl,w,g]=await Promise.all([
       sb.from('profiles').select('id,name'),
       sb.from('entries').select('*'),
@@ -519,7 +523,7 @@ async function loadAll(){
       sb.from('weights').select('*'),
       sb.from('weight_goal').select('*').maybeSingle()
     ]);
-    if(p.error||e.error){fail('Laden fehlgeschlagen.');return}
+    if(p.error||e.error){fail('Keine Verbindung. Deine Daten werden geladen, sobald du wieder online bist.');return false}
     names={};for(const x of p.data)names[x.id]=x.name;
     members=p.data.map(x=>x.id);
     const d={};const get=id=>d[id]=d[id]||{entries:[],targets:{},plans:[]};
@@ -532,7 +536,8 @@ async function loadAll(){
     wgoal=g.data?{start:Number(g.data.start),sdate:g.data.sdate,target:Number(g.data.target),tdate:g.data.tdate||''}:null;
     fail('Angemeldet als '+(names[me]||''));
     render();
-  }finally{loading=false}
+    return true;
+  }
 }
 
 async function setGoal(k,v){
@@ -598,8 +603,8 @@ async function start(){
   const {data:{session}}=await sb.auth.getSession();
   if(!session){showAuth(true);return}
   me=session.user.id;viewId=me;showAuth(false);
-  await loadAll();
-  if(!names[me]){
+  const ok=await loadAll();
+  if(ok&&!names[me]){
     // angemeldet, aber noch nicht in der Gruppe
     await sb.auth.signOut();me=null;showAuth(true);setMode(true);$('aerr').textContent='Bitte tritt mit dem Gruppen-Code bei.';
   }
@@ -609,8 +614,9 @@ setTab(tab);
 render();
 if(!window.supabase){fail('Verbindung fehlgeschlagen. Bitte Seite neu laden.')}
 else{
-  sb=window.supabase.createClient(SB_URL,SB_KEY);
+  sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'trainingsbuch-login'}});
   start();
+  sb.auth.onAuthStateChange(ev=>{if(ev==='SIGNED_OUT'&&me){me=null;data={};members=[];names={};weights=[];wgoal=null;viewId=null;setMode(false);showAuth(true);render()}});
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAll()});
   setInterval(()=>{if(!document.hidden)loadAll()},60000);
 }
