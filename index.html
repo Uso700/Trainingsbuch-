@@ -164,6 +164,8 @@ body.out [data-tab],body.out .tabs,body.out nav[aria-label=Personen]{display:non
 .kbox span{display:block;font-size:13px;color:var(--mute);font-weight:600}
 .kbox.lose b{color:var(--blue)}.kbox.gain b{color:var(--red)}
 .kbase{margin:10px 0 0;color:var(--mute);font-size:14px}
+.kshare{display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--ink);font-weight:500;font-size:15px}
+.kshare input{width:22px;height:22px;min-height:0}
 @media(max-width:420px){.kgrid{grid-template-columns:minmax(0,1fr)}.kbox{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;align-items:center;text-align:left}.kbox>span:first-child{font-size:15px;color:var(--ink)}.kbox b{grid-column:2;grid-row:1/3}.kbox>span:last-child{grid-column:1;grid-row:2}}
 
 </style>
@@ -251,6 +253,7 @@ textarea{min-height:120px;resize:vertical}
       </label>
     </form>
     <div id="kout"></div>
+    <label class="kshare"><input type="checkbox" id="kshare" checked> In meinem Gruppenprofil anzeigen</label>
     <p class="note">Berechnet mit der Mifflin-St-Jeor-Formel, die in Studien am genauesten abschneidet. Es ist ein Richtwert: Wenn sich dein Gewicht nach 2–3 Wochen anders entwickelt als geplant, passe die Menge um 100–200 kcal an.</p>
   </div>
 </section>
@@ -292,10 +295,27 @@ textarea{min-height:120px;resize:vertical}
 .mem .c small{display:block;font-family:Barlow,sans-serif;font-size:12px;color:var(--mute);font-weight:600}
 .mem .c.w{color:var(--red)}
 .mem.me{border-color:var(--ink)}
+.back{background:none;color:var(--blue);font-weight:600;padding:0;margin-bottom:8px}
+.prof h3{font-family:"Barlow Condensed",sans-serif;font-size:32px;margin:0}
+.prof .muted,.muted{color:var(--mute);margin:2px 0 0;font-size:14px}
+.pstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.pstat{background:var(--field);border-radius:12px;padding:10px 6px;text-align:center}
+.pstat b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:30px;line-height:1;color:var(--red)}
+.pstat span{font-size:12px;color:var(--mute);font-weight:600}
+.psec{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.psec ul{margin:6px 0 0;padding-left:18px}
+.pk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px;font-size:14px;color:var(--mute)}
+.pk b{display:block;font-family:"Barlow Condensed",sans-serif;font-size:24px;color:var(--ink)}
+.ptab{width:100%;border-collapse:collapse;margin-top:6px;font-size:15px}
+.ptab th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:4px 6px 4px 0}
+.ptab td{padding:7px 6px 7px 0;border-top:1px solid var(--line)}
+.ptab td:nth-child(n+2),.ptab th:nth-child(n+2){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pcal{width:100%;margin-top:16px;background:var(--field);border:1px solid var(--line);font-weight:600}
+@media(max-width:420px){.pstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <section class="band grp" data-tab="gruppe">
   <h2>Gruppe</h2>
-  <p class="sub">Wer trainiert wie oft? Tippe auf einen Namen, um sein Training zu sehen.</p>
+  <p class="sub" id="grpsub"></p>
   <div id="members"></div>
 </section>
 <style>
@@ -528,32 +548,67 @@ $('pf').addEventListener('submit',async ev=>{
 
 let tab='training';try{const t=localStorage.getItem('tb-tab');if(['training','kalender','plaene','gewicht','gruppe'].includes(t))tab=t}catch(e){}
 function setTab(t){if(t==='gewicht'&&!isMe())t='training';tab=t;document.body.dataset.tab=t;document.querySelectorAll('#tabs [data-t]').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t?'page':'false'));try{localStorage.setItem('tb-tab',t)}catch(e){}window.scrollTo(0,0)}
-document.querySelectorAll('#tabs [data-t]').forEach(b=>b.onclick=()=>{setTab(b.dataset.t);if(b.dataset.t==='gewicht')drawWeight();if(b.dataset.t==='gruppe')renderGroup()});
+document.querySelectorAll('#tabs [data-t]').forEach(b=>b.onclick=()=>{setTab(b.dataset.t);if(b.dataset.t==='gruppe')prof=null;if(b.dataset.t==='gewicht')drawWeight();if(b.dataset.t==='gruppe')renderGroup()});
 function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
-function renderGroup(){
-  const ids=[me,...members.filter(id=>id!==me)].filter(Boolean);ids.forEach(watch);
+let prof=null,pinfo={},hasKcalCol=false;
+function stats(id){
+  const es=((data[id]||{}).entries)||[],days=[...new Set(es.map(e=>e.date))].sort();
   const ws=weekStart(),ms=today().slice(0,8)+'01';
-  const rows=ids.map(id=>{const days=[...new Set(((data[id]||{}).entries||[]).map(e=>e.date))].sort();
-    return {id,w:days.filter(d=>d>=ws).length,m:days.filter(d=>d>=ms).length,last:days[days.length-1]}}).sort((a,b)=>b.w-a.w||b.m-a.m);
+  // Serie: Wochen in Folge mit mindestens einem Training (bis zur aktuellen bzw. letzten Woche)
+  const wk=d=>{const x=new Date(dnum(d));x.setDate(x.getDate()-((x.getDay()+6)%7));return ymd(x)};
+  const weeks=new Set(days.map(wk));let streak=0;const c=new Date(dnum(ws));
+  if(!weeks.has(ymd(c)))c.setDate(c.getDate()-7);
+  while(weeks.has(ymd(c))){streak++;c.setDate(c.getDate()-7)}
+  return {es,days,w:days.filter(d=>d>=ws).length,m:days.filter(d=>d>=ms).length,total:days.length,last:days[days.length-1],streak};
+}
+function renderGroup(){
+  if(prof&&(prof===me||members.includes(prof)))return renderProfile(prof);
+  prof=null;
+  const ids=[me,...members.filter(id=>id!==me)].filter(Boolean);
+  const rows=ids.map(id=>({id,...stats(id)})).sort((a,b)=>b.w-a.w||b.m-a.m);
+  $('grpsub').textContent='Wer trainiert wie oft? Tippe auf einen Namen für sein Profil.';
   $('members').innerHTML=rows.length?rows.map(r=>'<button type="button" class="mem'+(r.id===me?' me':'')+'" data-m="'+esc(r.id)+'"><span class="n">'+esc(nameOf(r.id))+'</span><span class="c w">'+r.w+'<small>Woche</small></span><span class="c">'+r.m+'<small>Monat</small></span><span class="l">'+esc(r.last?'Zuletzt '+when(r.last):'Noch kein Training')+'</span></button>').join(''):'<p class="empty">Noch niemand da.</p>';
-  $('members').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{viewId=b.dataset.m;open.clear();selDay=null;watch(viewId);setTab('training');render()});
+  $('members').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{prof=b.dataset.m;renderGroup();window.scrollTo(0,0)});
+}
+function renderProfile(id){
+  const st=stats(id),d=data[id]||{entries:[],targets:{},plans:[]},info=pinfo[id]||{};
+  const gs=groups(st.es);
+  const lastDay=st.last?st.es.filter(e=>e.date===st.last):[];
+  const kc=info.kcal;
+  const num=(v,l)=>'<div class="pstat"><b>'+v+'</b><span>'+l+'</span></div>';
+  $('grpsub').textContent='';
+  $('members').innerHTML='<button type="button" class="back" id="pback">‹ Alle</button>'+
+   '<div class="card prof"><h3>'+esc(id===me?(names[me]||'Ich')+' (du)':nameOf(id))+'</h3>'+
+   (info.since?'<p class="muted">Dabei seit '+esc(dfmt(String(info.since).slice(0,10)))+'</p>':'')+
+   '<div class="pstats">'+num(st.w,'diese Woche')+num(st.m,'diesen Monat')+num(st.total,'insgesamt')+num(st.streak,st.streak===1?'Woche in Folge':'Wochen in Folge')+'</div>'+
+   (st.last?'<p class="psec"><b>Letztes Training:</b> '+esc(when(st.last))+' · '+esc(Object.values(lastDay.reduce((o,e)=>{const k=keyOf(e.ex);if(!o[k]||e.kg>o[k].kg)o[k]=e;return o},{})).map(e=>e.ex+' '+fmtKg(e.kg)).join(', '))+'</p>':'<p class="psec muted">Noch kein Training eingetragen.</p>')+
+   (kc&&kc.hold?'<div class="psec"><b>Kalorienbedarf pro Tag</b><div class="pk"><span>Abnehmen <b>'+esc(Number(kc.lose).toLocaleString('de-DE'))+'</b></span><span>Halten <b>'+esc(Number(kc.hold).toLocaleString('de-DE'))+'</b></span><span>Aufbau <b>'+esc(Number(kc.gain).toLocaleString('de-DE'))+'</b></span></div></div>':'')+
+   '<div class="psec"><b>Übungen &amp; Geräte</b>'+(gs.length?'<table class="ptab"><thead><tr><th>Übung</th><th>Zuletzt</th><th>Bestwert</th><th>Mal</th></tr></thead><tbody>'+gs.map(([k,g])=>{const best=Math.max(...g.list.map(e=>e.kg));return '<tr><td>'+esc(g.name)+'</td><td>'+esc(fmtKg(g.list[0].kg))+'</td><td>'+esc(fmtKg(best))+'</td><td>'+g.list.length+'</td></tr>'}).join('')+'</tbody></table>':'<p class="muted">Keine.</p>')+'</div>'+
+   ((d.plans||[]).length?'<div class="psec"><b>Trainingspläne</b><ul>'+d.plans.map(p=>'<li>'+esc(p.name+' · '+repText(p))+'</li>').join('')+'</ul></div>':'')+
+   '<button type="button" class="pcal" id="pcal">Kalender ansehen</button></div>';
+  $('pback').onclick=()=>{prof=null;renderGroup()};
+  $('pcal').onclick=()=>{viewId=id;open.clear();selDay=null;setTab('kalender');render()};
 }
 // ---- Kalorienbedarf (Mifflin-St Jeor) ----
-const KF=['ksex','kage','kh','kact'];
-try{const v=JSON.parse(localStorage.getItem('tb-kal')||'{}');KF.forEach(id=>{if(v[id])$(id).value=v[id]})}catch(e){}
+const KF=['ksex','kage','kh','kact'];let kcalTimer=null,kcalSent='';
+function pushKcal(val){const j=JSON.stringify(val);if(!sb||!me||!hasKcalCol||j===kcalSent)return;clearTimeout(kcalTimer);kcalTimer=setTimeout(async()=>{const r=await sb.from('profiles').update({kcal:val}).eq('id',me);if(!r.error){kcalSent=j;if(pinfo[me])pinfo[me].kcal=val}},1500)}
+try{const v=JSON.parse(localStorage.getItem('tb-kal')||'{}');KF.forEach(id=>{if(v[id])$(id).value=v[id]});if(v.share===false)$('kshare').checked=false}catch(e){}
 function renderKal(){
   const last=[...weights].sort((a,b)=>b.date.localeCompare(a.date))[0];
   if(!$('kw').dataset.touched&&last)$('kw').value=last.kg;
   const sex=$('ksex').value,age=Number($('kage').value),h=Number($('kh').value),w=Number($('kw').value),act=Number($('kact').value);
   if(!(age>=15&&h>=120&&w>=30)){$('kout').innerHTML='<p class="empty">Trag Alter, Größe und Gewicht ein, dann siehst du hier deinen Bedarf.</p>';return}
+  $('kshare').parentElement.hidden=!hasKcalCol;
   const bmr=10*w+6.25*h-5*age+(sex==='m'?5:-161),tdee=bmr*act,r=n=>Math.round(n/10)*10;
   const lose=Math.max(r(tdee-500),r(bmr)),gain=r(tdee+300);
   $('kout').innerHTML='<div class="kgrid"><div class="kbox lose"><span>Abnehmen</span><b>'+lose.toLocaleString('de-DE')+'</b><span>kcal/Tag · ca. −0,5 kg/Woche</span></div>'+
     '<div class="kbox"><span>Gewicht halten</span><b>'+r(tdee).toLocaleString('de-DE')+'</b><span>kcal/Tag</span></div>'+
     '<div class="kbox gain"><span>Muskelaufbau</span><b>'+gain.toLocaleString('de-DE')+'</b><span>kcal/Tag · langsam zunehmen</span></div></div>'+
-    '<p class="kbase">Grundumsatz (in völliger Ruhe): '+r(bmr).toLocaleString('de-DE')+' kcal'+(lose===r(bmr)?'. Zum Abnehmen nicht weniger essen als das.':'')+'</p>';
+    ''+(pushKcal($('kshare').checked?{lose,hold:r(tdee),gain}:null),'')+'<p class="kbase">Grundumsatz (in völliger Ruhe): '+r(bmr).toLocaleString('de-DE')+' kcal'+(lose===r(bmr)?'. Zum Abnehmen nicht weniger essen als das.':'')+'</p>';
 }
-$('kf').addEventListener('input',ev=>{if(ev.target.id==='kw')$('kw').dataset.touched='1';try{const v={};KF.forEach(id=>v[id]=$(id).value);localStorage.setItem('tb-kal',JSON.stringify(v))}catch(e){}renderKal()});
+$('kf').addEventListener('input',ev=>{if(ev.target.id==='kw')$('kw').dataset.touched='1';saveKalLocal();renderKal()});
+$('kshare').addEventListener('change',()=>{saveKalLocal();renderKal()});
+function saveKalLocal(){try{const v={share:$('kshare').checked};KF.forEach(id=>v[id]=$(id).value);localStorage.setItem('tb-kal',JSON.stringify(v))}catch(e){}}
 $('kf').addEventListener('submit',ev=>ev.preventDefault());
 
 function render(){
@@ -578,7 +633,7 @@ function loadAll(){
 async function doLoad(){
   {
     const [p,e,t,pl,w,g]=await Promise.all([
-      sb.from('profiles').select('id,name'),
+      sb.from('profiles').select('id,name,created_at,kcal').then(r=>r.error?sb.from('profiles').select('id,name'):r),
       sb.from('entries').select('*'),
       sb.from('targets').select('*'),
       sb.from('plans').select('*'),
@@ -586,7 +641,7 @@ async function doLoad(){
       sb.from('weight_goal').select('*').maybeSingle()
     ]);
     if(p.error||e.error){fail('Keine Verbindung. Deine Daten werden geladen, sobald du wieder online bist.');return false}
-    names={};for(const x of p.data)names[x.id]=x.name;
+    names={};pinfo={};hasKcalCol=p.data.length?('kcal' in p.data[0]):hasKcalCol;for(const x of p.data){names[x.id]=x.name;pinfo[x.id]={since:x.created_at||null,kcal:x.kcal||null}}
     members=p.data.map(x=>x.id);
     const d={};const get=id=>d[id]=d[id]||{entries:[],targets:{},plans:[]};
     get(me);
