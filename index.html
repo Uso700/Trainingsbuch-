@@ -61,7 +61,7 @@ input{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);b
 </style>
 <header class="band top">
   <h1>Trainingsbuch<span aria-hidden="true"></span></h1>
-  <small style="color:var(--mute);font-size:13px;flex-basis:100%;margin-top:-6px">Version 7</small>
+  <small style="color:var(--mute);font-size:13px;flex-basis:100%;margin-top:-6px">Version 8</small>
   <div id="status">Lädt …</div>
   <button type="button" id="logout" hidden style="background:none;color:var(--mute);font-size:14px;text-decoration:underline;padding:0 4px">Abmelden</button>
 </header>
@@ -600,7 +600,7 @@ function renderProfile(id){
 }
 // ---- Kalorienbedarf (Mifflin-St Jeor) ----
 const KF=['ksex','kage','kh','kact'];let kcalTimer=null,kcalSent='';
-function pushKcal(val){const j=JSON.stringify(val);if(!sb||!me||!hasKcalCol||j===kcalSent)return;clearTimeout(kcalTimer);kcalTimer=setTimeout(async()=>{const r=await sb.from('profiles').update({kcal:val}).eq('id',me);if(!r.error){kcalSent=j;if(pinfo[me])pinfo[me].kcal=val}},1500)}
+function pushKcal(val){const j=JSON.stringify(val);if(!sb||!me||!hasKcalCol||j===kcalSent)return;clearTimeout(kcalTimer);kcalTimer=setTimeout(async()=>{const r=await sb.from('profiles').update({kcal:val}).eq('id',me).select('id');if(r.error||!r.data||!r.data.length){fail('Kalorien konnten nicht im Profil gespeichert werden.');return}kcalSent=j;if(pinfo[me])pinfo[me].kcal=val;fail(val?'Kalorien im Profil gespeichert':'Kalorien aus dem Profil entfernt');if(tab==='gruppe')renderGroup()},600)}
 try{const v=JSON.parse(localStorage.getItem('tb-kal')||'{}');KF.forEach(id=>{if(v[id])$(id).value=v[id]});if(v.share===false)$('kshare').checked=false}catch(e){}
 function renderKal(){
   const last=[...weights].sort((a,b)=>b.date.localeCompare(a.date))[0];
