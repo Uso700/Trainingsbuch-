@@ -39,6 +39,8 @@ button{min-height:44px;border-radius:10px;border:0;cursor:pointer;color:var(--in
 .people button{flex:none;padding:0 16px;background:var(--card);border:1px solid var(--line);font-weight:600;border-radius:22px}
 .people button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .viewing{margin:10px 0 0;color:var(--mute);font-size:14px}
+.vbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;font-weight:600}
+.vbar button{background:var(--red);color:#fff;font-weight:600;padding:0 14px}
 .grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(16px,3vw,24px)}
@@ -86,9 +88,8 @@ body.out [data-tab],body.out .tabs,body.out nav[aria-label=Personen]{display:non
     </form>
   </div>
 </section>
-<nav class="band" style="padding-bottom:0" aria-label="Personen">
-  <div class="people" id="people"></div>
-  <p class="viewing" id="viewing"></p>
+<nav class="band" style="padding-bottom:0" aria-label="Personen" id="viewbar" hidden>
+  <div class="vbar"><span id="viewing"></span><button type="button" id="backme">Zurück zu mir</button></div>
 </nav>
 <section class="band list" id="listwrap" data-tab="training">
   <h2 id="listtitle">Deine Übungen</h2>
@@ -371,11 +372,10 @@ function nameOf(id){return id===me?'Ich':(names[id]||'Trainingspartner')}
 const fail=m=>{$('status').textContent=m};
 
 function renderPeople(){
-  const ids=[me,...members.filter(id=>id!==me)].filter(Boolean);
-  $('people').innerHTML=ids.map(id=>'<button type="button" data-p="'+esc(id)+'" aria-pressed="'+(id===viewId)+'">'+esc(nameOf(id))+'</button>').join('');
-  $('people').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{viewId=b.dataset.p;open.clear();selDay=null;watch(viewId);render()});
-  $('viewing').textContent=ids.length<2?'Sobald Freunde die App nutzen, erscheinen sie hier.':(isMe()?'Du siehst dein eigenes Training.':'Du siehst das Training von '+nameOf(viewId)+'. Eintragen kann nur '+nameOf(viewId)+' selbst.');
+  $('viewbar').hidden=isMe()||!me;
+  $('viewing').textContent=isMe()?'':'Du siehst gerade das Training von '+nameOf(viewId)+'.';
 }
+$('backme').onclick=()=>{viewId=me;open.clear();selDay=null;render()};
 
 function renderLast(){
   const box=$('last');const k=keyOf($('ex').value);const g=groups(cur().entries).find(([gk])=>gk===k);
