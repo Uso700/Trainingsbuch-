@@ -61,7 +61,7 @@ input{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);b
 </style>
 <header class="band top">
   <h1>Trainingsbuch<span aria-hidden="true"></span></h1>
-  <small style="color:var(--mute);font-size:13px;flex-basis:100%;margin-top:-6px">Version 6</small>
+  <small style="color:var(--mute);font-size:13px;flex-basis:100%;margin-top:-6px">Version 7</small>
   <div id="status">Lädt …</div>
   <button type="button" id="logout" hidden style="background:none;color:var(--mute);font-size:14px;text-decoration:underline;padding:0 4px">Abmelden</button>
 </header>
@@ -297,6 +297,14 @@ textarea{min-height:120px;resize:vertical}
 .mem .c small{display:block;font-family:Barlow,sans-serif;font-size:12px;color:var(--mute);font-weight:600}
 .mem .c.w{color:var(--red)}
 .mem.me{border-color:var(--ink)}
+.mlist{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.mrow{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;padding:10px 16px;min-height:60px;border-top:1px solid var(--line)}
+.mrow:first-child{border-top:0}
+.mrow:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
+.mrow .av{width:40px;height:40px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font-family:"Barlow Condensed",sans-serif;font-size:22px;font-weight:700}
+.mrow .mn{font-weight:600;font-size:18px}
+.mrow .mn small{color:var(--mute);font-weight:500;font-size:14px}
+.mrow .chev{color:var(--mute);font-size:26px}
 .back{background:none;color:var(--blue);font-weight:600;padding:0;margin-bottom:8px}
 .prof h3{font-family:"Barlow Condensed",sans-serif;font-size:32px;margin:0}
 .prof .muted,.muted{color:var(--mute);margin:2px 0 0;font-size:14px}
@@ -566,9 +574,9 @@ function renderGroup(){
   if(prof&&(prof===me||members.includes(prof)))return renderProfile(prof);
   prof=null;
   const ids=[me,...members.filter(id=>id!==me)].filter(Boolean);
-  const rows=ids.map(id=>({id,...stats(id)})).sort((a,b)=>b.w-a.w||b.m-a.m);
-  $('grpsub').textContent='Wer trainiert wie oft? Tippe auf einen Namen für sein Profil.';
-  $('members').innerHTML=rows.length?rows.map(r=>'<button type="button" class="mem'+(r.id===me?' me':'')+'" data-m="'+esc(r.id)+'"><span class="n">'+esc(nameOf(r.id))+'</span><span class="c w">'+r.w+'<small>Woche</small></span><span class="c">'+r.m+'<small>Monat</small></span><span class="l">'+esc(r.last?'Zuletzt '+when(r.last):'Noch kein Training')+'</span></button>').join(''):'<p class="empty">Noch niemand da.</p>';
+  const sorted=[me,...ids.filter(id=>id!==me).sort((a,b)=>nameOf(a).localeCompare(nameOf(b),'de'))];
+  $('grpsub').textContent='Tippe auf einen Namen für sein Profil.';
+  $('members').innerHTML=ids.length?'<div class="mlist">'+sorted.map(id=>{const n=id===me?(names[me]||'Ich'):nameOf(id);return '<button type="button" class="mrow" data-m="'+esc(id)+'"><span class="av">'+esc(n.trim().charAt(0).toUpperCase())+'</span><span class="mn">'+esc(n)+(id===me?' <small>(du)</small>':'')+'</span><span class="chev" aria-hidden="true">›</span></button>'}).join('')+'</div>':'<p class="empty">Noch niemand da.</p>';
   $('members').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{prof=b.dataset.m;renderGroup();window.scrollTo(0,0)});
 }
 function renderProfile(id){
