@@ -61,7 +61,7 @@ input{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);b
 </style>
 <header class="band top">
   <h1>Trainingsbuch<span aria-hidden="true"></span></h1>
-  <small style="color:var(--mute);font-size:13px;flex-basis:100%;margin-top:-6px">Version 12</small>
+  <small style="color:var(--mute);font-size:13px;flex-basis:100%;margin-top:-6px">Version 13</small>
   <div id="status">Lädt …</div>
   <button type="button" id="logout" hidden style="background:none;color:var(--mute);font-size:14px;text-decoration:underline;padding:0 4px">Abmelden</button>
 </header>
@@ -131,6 +131,10 @@ body.out [data-tab],body.out .tabs,body.out nav[aria-label=Personen]{display:non
 .dayinfo{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .dayinfo h3{margin:0 0 6px;font-size:16px}
 .dayinfo ul{margin:0;padding-left:18px}
+.dlbl{font-weight:600;margin:12px 0 6px;font-size:15px}
+.dplan{margin-top:4px}
+.dx{background:none;color:var(--red);font-size:14px;font-weight:600;min-height:32px;padding:0 6px}
+.dqa{padding:12px 0 0;border-top:0;margin-top:8px}
 </style>
 <section class="band" data-tab="kalender">
   <div class="card cal">
@@ -190,7 +194,7 @@ textarea{min-height:120px;resize:vertical}
 .plbl{display:block;font-size:14px;font-weight:600;color:var(--mute);margin-bottom:6px}
 .chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style>
-<section class="band" id="plwrap" data-tab="plaene">
+<section class="band" id="plwrap" data-tab="kalender">
   <div class="card pl">
     <h2 id="pltitle">Trainingspläne</h2>
     <div id="plans"></div>
@@ -398,20 +402,19 @@ textarea{min-height:120px;resize:vertical}
 <style>
 body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
 body[data-tab=training] [data-tab]:not([data-tab=training]),body[data-tab=kalender] [data-tab]:not([data-tab=kalender]),body[data-tab=plaene] [data-tab]:not([data-tab=plaene]),body[data-tab=gewicht] [data-tab]:not([data-tab=gewicht]),body[data-tab=gruppe] [data-tab]:not([data-tab=gruppe]),body[data-tab=essen] [data-tab]:not([data-tab=essen]){display:none}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 .tabs button{all:unset;cursor:pointer;display:grid;justify-items:center;gap:2px;padding:8px 4px 10px;font-size:12px;font-weight:600;color:var(--mute);min-height:56px}
 .tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tabs button[aria-current=page]{color:var(--red)}
 .tabs button:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
 .tabs button[hidden]{display:none}
-.tabs.three{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .tabs button{font-size:11px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.0/dist/umd/supabase.js"></script>
 <nav class="tabs" id="tabs" aria-label="Bereiche">
   <button type="button" data-t="training"><svg viewBox="0 0 24 24"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg>Training</button>
   <button type="button" data-t="kalender"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Kalender</button>
-  <button type="button" data-t="plaene"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Pläne</button>
   <button type="button" data-t="essen" id="tabe"><svg viewBox="0 0 24 24"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2 1.5-3 4-3 7h3"/></svg>Essen</button>
   <button type="button" data-t="gewicht" id="tabw"><svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>Gewicht</button>
   <button type="button" data-t="gruppe"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.6c2.8-.2 4.8 1.5 5.5 4.6"/></svg>Gruppe</button>
@@ -473,17 +476,49 @@ function renderCal(){
   for(let i=0;i<lead;i++)cells.push('<span></span>');
   const plans=cur().plans||[];
   for(let d=1;d<=n;d++){const s=ymd(new Date(y,m,d)),on=!!byDay[s],pl=plans.some(p=>occurs(p,s));if(on)count++;
-    cells.push('<button type="button" data-day="'+s+'" class="'+(on?'on ':'')+(pl&&!on?'plan ':'')+(s===t?'today ':'')+(s===selDay?'sel':'')+'"'+(on||pl?'':' disabled')+' aria-label="'+d+'. '+MONTHS[m]+(on?', Training':'')+(pl?', geplant':'')+'">'+d+'</button>')}
+    cells.push('<button type="button" data-day="'+s+'" class="'+(on?'on ':'')+(pl&&!on?'plan ':'')+(s===t?'today ':'')+(s===selDay?'sel':'')+'"'+' aria-label="'+d+'. '+MONTHS[m]+(on?', Training':'')+(pl?', geplant':'')+'">'+d+'</button>')}
   $('days').innerHTML=cells.join('');
-  $('calsum').textContent=(count?(count===1?'1 Trainingstag':count+' Trainingstage')+' in diesem Monat':'In diesem Monat noch kein Training.')+(plans.length?' Blau umrandet: geplant.':'');
+  $('calsum').textContent=(count?(count===1?'1 Trainingstag':count+' Trainingstage')+' in diesem Monat':'In diesem Monat noch kein Training.')+' Tippe auf einen Tag.';
   $('days').querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{selDay=selDay===b.dataset.day?null:b.dataset.day;renderCal()});
-  const info=$('dayinfo'),dp=selDay?plans.filter(p=>occurs(p,selDay)):[];
-  if(selDay&&(byDay[selDay]||dp.length)){info.hidden=false;const [yy,mm,dd]=selDay.split('-');
-    info.innerHTML='<h3>'+esc(dd+'.'+mm+'.'+yy)+'</h3>'+
-      dp.map(p=>'<p class="empty" style="margin:0 0 6px">Geplant: <b>'+esc(p.name)+'</b>'+(p.items.length?' · '+esc(p.items.join(' · ')):'')+'</p>').join('')+
-      (byDay[selDay]?'<ul>'+byDay[selDay].map(e=>'<li>'+esc(e.ex+': '+e.sets+' × '+e.reps+' · '+fmtKg(e.kg))+'</li>').join('')+'</ul>':'')}
-  else info.hidden=true;
+  const info=$('dayinfo'),mine=isMe();
+  if(!selDay){info.hidden=true;return}
+  info.hidden=false;
+  const dp=plans.filter(p=>occurs(p,selDay)),base=plans.filter(p=>!String(p.id).startsWith('a')),past=selDay<=t;
+  const wd=['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'][new Date(dnum(selDay)).getDay()];
+  const tr=byDay[selDay]||[];
+  let h='<h3>'+esc(wd+', '+dfmt(selDay))+'</h3>';
+  h+='<p class="dlbl">Trainiert</p>'+(tr.length?'<ul>'+tr.map(e=>'<li>'+esc(e.ex+': '+e.sets+' × '+e.reps+' · '+fmtKg(e.kg))+'</li>').join('')+'</ul>':'<p class="empty">'+(past?'Noch nichts eingetragen.':'Liegt in der Zukunft.')+'</p>');
+  for(const p of dp){
+    h+='<div class="dplan"><p class="dlbl">Plan: '+esc(p.name)+(mine&&String(p.id).startsWith('a')?' <button type="button" class="dx" data-unassign="'+esc(p.id)+'" aria-label="Plan von diesem Tag entfernen">entfernen</button>':'')+'</p>';
+    if(mine&&past&&p.items.length){
+      const doneK=new Set(tr.map(e=>keyOf(e.ex)));
+      h+='<div class="chips">'+p.items.map(i=>{const n=exName(i);return '<button type="button" data-dex="'+esc(n)+'" data-line="'+esc(i)+'" class="'+(doneK.has(keyOf(n))?'on':'')+'">'+(doneK.has(keyOf(n))?'✓ ':'+ ')+esc(i)+'</button>'}).join('')+'</div>';
+    }else if(p.items.length)h+='<p class="empty">'+esc(p.items.join(' · '))+'</p>';
+    h+='</div>';
+  }
+  if(dq&&dq.day===selDay&&mine){
+    const k=keyOf(dq.ex),g=groups(cur().entries).find(([gk])=>gk===k),last=g&&g[1].list[0];
+    const m2=/(\d+)\s*[x×]\s*(\d+)/i.exec(dq.line||'');
+    const sets=last?last.sets:(m2?m2[1]:3),reps=last?last.reps:(m2?m2[2]:10),kg=last?goalFor(cur().targets,k,last):'';
+    h+='<form class="qa dqa" id="dqf"><p class="dlbl" style="grid-column:1/-1;margin:0">'+esc(dq.ex)+'</p><label>Sätze<input name="sets" type="number" inputmode="numeric" min="1" step="1" required value="'+esc(sets)+'"></label><label>Wdh.<input name="reps" type="number" inputmode="numeric" min="1" step="1" required value="'+esc(reps)+'"></label><label>Gewicht (kg)<input name="kg" type="number" inputmode="decimal" min="0" step="0.5" required value="'+esc(kg)+'"></label><div class="acts"><button class="ok" type="submit">Speichern</button><button class="no" type="button" id="dqx">Abbrechen</button></div></form>';
+  }
+  if(mine&&base.length){
+    const have=new Set(dp.map(p=>p.name));
+    const opts=base.filter(p=>!have.has(p.name));
+    if(opts.length)h+='<p class="dlbl">Plan für diesen Tag hinzufügen</p><div class="chips">'+opts.map(p=>'<button type="button" data-assign="'+esc(p.id)+'">'+esc(p.name)+'</button>').join('')+'</div>';
+  }else if(mine&&!base.length)h+='<p class="empty" style="margin-top:10px">Leg unten einen Trainingsplan an, dann kannst du ihn hier auf einen Tag legen.</p>';
+  info.innerHTML=h;
+  info.querySelectorAll('[data-dex]').forEach(b=>b.onclick=()=>{dq={day:selDay,ex:b.dataset.dex,line:b.dataset.line};renderCal();const f=$('dqf');if(f){f.scrollIntoView({block:'center'});const x=f.elements['kg'];x.focus();x.select()}});
+  const dqf=$('dqf');if(dqf){dqf.onsubmit=ev=>{ev.preventDefault();const el=n=>dqf.elements[n];const e={ex:dq.ex,sets:Number(el('sets').value),reps:Number(el('reps').value),kg:Number(el('kg').value),date:dq.day};dq=null;saveEntry(e)};$('dqx').onclick=()=>{dq=null;renderCal()}}
+  info.querySelectorAll('[data-assign]').forEach(b=>b.onclick=async()=>{
+    const src=base.find(p=>p.id===b.dataset.assign);if(!src)return;
+    const p={id:'a'+Date.now().toString(36),name:src.name,start:selDay,every:0,items:[...src.items],ts:Date.now()};
+    (data[me].plans=data[me].plans||[]).push(p);render();
+    const r=await sb.from('plans').insert({id:p.id,name:p.name,start:p.start,every:0,items:p.items,ts:p.ts});if(r.error)fail('Plan konnte nicht gespeichert werden.');else fail('Plan „'+p.name+'" auf den '+dfmt(selDay)+' gelegt');
+  });
+  info.querySelectorAll('[data-unassign]').forEach(b=>b.onclick=async()=>{data[me].plans=data[me].plans.filter(x=>x.id!==b.dataset.unassign);render();const r=await sb.from('plans').delete().eq('id',b.dataset.unassign);if(r.error)fail('Entfernen fehlgeschlagen.')});
 }
+let dq=null;
 
 function renderList(){
   const c=cur(),gs=groups(c.entries),mine=isMe();
@@ -611,7 +646,7 @@ function renderPlanChips(){
 $('pitems').addEventListener('input',()=>renderPlanChips());
 $('pdet').addEventListener('toggle',()=>renderPlanChips());
 function renderPlans(){
-  const mine=isMe(),plans=[...(cur().plans||[])].sort((a,b)=>(nextDate(a)||'9').localeCompare(nextDate(b)||'9'));
+  const mine=isMe(),plans=[...(cur().plans||[])].filter(p=>!String(p.id).startsWith('a')).sort((a,b)=>(nextDate(a)||'9').localeCompare(nextDate(b)||'9'));
   $('pltitle').textContent=mine?'Trainingspläne':'Trainingspläne von '+nameOf(viewId);
   $('pdet').hidden=!mine;
   $('plans').innerHTML=plans.length?plans.map(p=>{const nx=nextDate(p);
@@ -636,7 +671,7 @@ $('pf').addEventListener('submit',async ev=>{
 });
 
 
-let tab='training';try{const t=localStorage.getItem('tb-tab');if(['training','kalender','plaene','essen','gewicht','gruppe'].includes(t))tab=t}catch(e){}
+let tab='training';try{const t=localStorage.getItem('tb-tab');if(t==='plaene')t='kalender';if(['training','kalender','essen','gewicht','gruppe'].includes(t))tab=t}catch(e){}
 function setTab(t){if((t==='gewicht'||t==='essen')&&!isMe())t='training';tab=t;document.body.dataset.tab=t;document.querySelectorAll('#tabs [data-t]').forEach(b=>b.setAttribute('aria-current',b.dataset.t===t?'page':'false'));try{localStorage.setItem('tb-tab',t)}catch(e){}window.scrollTo(0,0)}
 document.querySelectorAll('#tabs [data-t]').forEach(b=>b.onclick=()=>{setTab(b.dataset.t);if(b.dataset.t==='gruppe')prof=null;if(b.dataset.t==='gewicht')drawWeight();if(b.dataset.t==='gruppe')renderGroup()});
 function weekStart(){const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
@@ -674,7 +709,7 @@ function renderProfile(id){
    (st.last?'<p class="psec"><b>Letztes Training:</b> '+esc(when(st.last))+' · '+esc(Object.values(lastDay.reduce((o,e)=>{const k=keyOf(e.ex);if(!o[k]||e.kg>o[k].kg)o[k]=e;return o},{})).map(e=>e.ex+' '+fmtKg(e.kg)).join(', '))+'</p>':'<p class="psec muted">Noch kein Training eingetragen.</p>')+
    (kc&&kc.hold?'<div class="psec"><b>Kalorienbedarf pro Tag</b><div class="pk"><span>Abnehmen <b>'+esc(Number(kc.lose).toLocaleString('de-DE'))+'</b></span><span>Halten <b>'+esc(Number(kc.hold).toLocaleString('de-DE'))+'</b></span><span>Aufbau <b>'+esc(Number(kc.gain).toLocaleString('de-DE'))+'</b></span></div></div>':'')+
    '<div class="psec"><b>Übungen &amp; Geräte</b>'+(gs.length?'<table class="ptab"><thead><tr><th>Übung</th><th>Zuletzt</th><th>Bestwert</th><th>Mal</th></tr></thead><tbody>'+gs.map(([k,g])=>{const best=Math.max(...g.list.map(e=>e.kg));return '<tr><td>'+esc(g.name)+'</td><td>'+esc(fmtKg(g.list[0].kg))+'</td><td>'+esc(fmtKg(best))+'</td><td>'+g.list.length+'</td></tr>'}).join('')+'</tbody></table>':'<p class="muted">Keine.</p>')+'</div>'+
-   ((d.plans||[]).length?'<div class="psec"><b>Trainingspläne</b><ul>'+d.plans.map(p=>'<li>'+esc(p.name+' · '+repText(p))+'</li>').join('')+'</ul></div>':'')+
+   ((d.plans||[]).filter(p=>!String(p.id).startsWith('a')).length?'<div class="psec"><b>Trainingspläne</b><ul>'+d.plans.filter(p=>!String(p.id).startsWith('a')).map(p=>'<li>'+esc(p.name+' · '+repText(p))+'</li>').join('')+'</ul></div>':'')+
    '<button type="button" class="pcal" id="pcal">Kalender ansehen</button></div>';
   $('pback').onclick=()=>{prof=null;renderGroup()};
   $('pcal').onclick=()=>{viewId=id;open.clear();selDay=null;setTab('kalender');render()};
