@@ -61,7 +61,7 @@ input{width:100%;min-height:48px;padding:8px 12px;border:1px solid var(--line);b
 </style>
 <header class="band top">
   <h1>Trainingsbuch<span aria-hidden="true"></span></h1>
-  <small style="color:var(--mute);font-size:13px;flex-basis:100%;margin-top:-6px">Version 11</small>
+  <small style="color:var(--mute);font-size:13px;flex-basis:100%;margin-top:-6px">Version 12</small>
   <div id="status">Lädt …</div>
   <button type="button" id="logout" hidden style="background:none;color:var(--mute);font-size:14px;text-decoration:underline;padding:0 4px">Abmelden</button>
 </header>
@@ -846,8 +846,12 @@ async function lookup(code){
     showProduct({name:nm,per:nutr(pr.nutriments),grams:Number(pr.serving_quantity)||100});
   }catch(e){$('fmsg').textContent='Keine Verbindung zur Lebensmittel-Datenbank.'}
 }
-function stopScan(){const sc=scanner;scanner=null;if(sc){try{sc.reset()}catch(e){}}$('reader').hidden=true;$('fscan').textContent='Barcode scannen'}
-function loadLib(){return new Promise((ok,no)=>{if(window.ZXing&&window.ZXing.BrowserMultiFormatReader)return ok();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';sc.onload=()=>ok();sc.onerror=no;document.head.appendChild(sc)})}
+let scanStream=null,scanTimer=null;
+function stopScan(){scanner=null;clearTimeout(scanTimer);if(scanStream){scanStream.getTracks().forEach(t=>t.stop());scanStream=null}try{$('fvid').srcObject=null}catch(e){}$('reader').hidden=true;$('fscan').textContent='Barcode scannen'}
+function loadLib(){return new Promise((ok,no)=>{if(window.ZXing&&window.ZXing.MultiFormatReader)return ok();const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js';sc.onload=()=>ok();sc.onerror=no;document.head.appendChild(sc)})}
+function tryDecode(Z,reader,canvas){
+  try{const bmp=new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(canvas)));return reader.decodeWithState(bmp).getText()}catch(e){return null}
+}
 $('fscan').onclick=async()=>{
   if(scanner){stopScan();return}
   $('fmsg').textContent='Kamera wird gestartet …';$('fprod').innerHTML='';fprod=null;$('fhits').innerHTML='';
@@ -855,13 +859,26 @@ $('fscan').onclick=async()=>{
     await loadLib();const Z=window.ZXing,hints=new Map();
     hints.set(Z.DecodeHintType.POSSIBLE_FORMATS,[Z.BarcodeFormat.EAN_13,Z.BarcodeFormat.EAN_8,Z.BarcodeFormat.UPC_A,Z.BarcodeFormat.UPC_E]);
     hints.set(Z.DecodeHintType.TRY_HARDER,true);
-    const reader=new Z.BrowserMultiFormatReader(hints,250);scanner=reader;
-    $('reader').hidden=false;$('fscan').textContent='Scannen beenden';
-    let done=false;
-    await reader.decodeFromConstraints({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}}},$('fvid'),res=>{
-      if(res&&!done){done=true;const code=res.getText();try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}stopScan();lookup(code)}
-    });
+    const reader=new Z.MultiFormatReader();reader.setHints(hints);scanner=reader;
+    scanStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    const v=$('fvid');v.srcObject=scanStream;$('reader').hidden=false;$('fscan').textContent='Scannen beenden';
+    await v.play().catch(()=>{});
     $('fmsg').textContent='Halte die Kamera auf den Barcode, egal ob quer oder hochkant.';
+    const a=document.createElement('canvas'),b=document.createElement('canvas'),ca=a.getContext('2d',{willReadFrequently:true}),cb=b.getContext('2d',{willReadFrequently:true});
+    const tick=()=>{
+      if(scanner!==reader)return;
+      const W=v.videoWidth,H=v.videoHeight;
+      if(W&&H){
+        // mittleren Bereich nehmen (dort, wo der Rahmen ist), in voller Auflösung
+        const cw=Math.round(W*.8),ch=Math.round(H*.8),sx=(W-cw)/2,sy=(H-ch)/2;
+        a.width=cw;a.height=ch;ca.drawImage(v,sx,sy,cw,ch,0,0,cw,ch);
+        let code=tryDecode(Z,reader,a);
+        if(!code){b.width=ch;b.height=cw;cb.save();cb.translate(ch,0);cb.rotate(Math.PI/2);cb.drawImage(a,0,0);cb.restore();code=tryDecode(Z,reader,b)}
+        if(code){try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}stopScan();lookup(code);return}
+      }
+      scanTimer=setTimeout(tick,120);
+    };
+    tick();
   }catch(e){stopScan();$('fmsg').textContent='Kamera nicht verfügbar. Erlaube den Kamerazugriff oder such das Produkt über den Namen.'}
 };
 $('fman').onclick=()=>{stopScan();showProduct({name:'',per:null,grams:100})};
